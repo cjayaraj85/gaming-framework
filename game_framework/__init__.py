@@ -12,6 +12,14 @@ from .language import (
 )
 from .language_agent import LanguageAgent
 from .memory import ConversationMemory, Memory, MemoryEntry
+from .tool_decorator import (
+    action_from_function,
+    build_action_registry,
+    clear_registered_tools,
+    get_json_type,
+    get_tool_metadata,
+    register_tool,
+)
 
 __all__ = [
     "Action",
@@ -34,4 +42,10 @@ __all__ = [
     "MemoryEntry",
     "Policy",
     "Prompt",
+    "action_from_function",
+    "build_action_registry",
+    "clear_registered_tools",
+    "get_json_type",
+    "get_tool_metadata",
+    "register_tool",
 ]

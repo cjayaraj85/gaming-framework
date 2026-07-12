@@ -92,6 +92,26 @@ memory = Memory()
 memory.add_memory({"role": "environment", "content": result})
 ```
 
+## Tool Decorators
+
+Tool decorators keep tool documentation and implementation in sync. The decorated function remains a normal Python function, while the framework derives the action name, description, parameter schema, terminal flag, and tags from the function.
+
+```python
+from game_framework import build_action_registry, register_tool
+
+@register_tool(tags=["file_operations"])
+def read_file(file_path: str, encoding: str = "utf-8") -> str:
+    """Reads and returns the content of a file."""
+
+    with open(file_path, "r", encoding=encoding) as file:
+        return file.read()
+
+registry = build_action_registry(tags=["file_operations"])
+action = registry.get_action("read_file")
+```
+
+The generated schema marks `file_path` as required and `encoding` as optional because `encoding` has a default value. Tags let agents assemble related tool sets without hand-maintaining a separate registry.
+
 ## Reusable Agent Loop
 
 `LanguageAgent` puts the GAME components together into one reusable loop:

@@ -7,11 +7,12 @@ import json
 from pathlib import Path
 from typing import Callable
 
-from .actions import Action, ActionRegistry
+from .actions import ActionRegistry
 from .core import Goal
 from .environment import Environment
 from .language import AgentFunctionCallingActionLanguage, AgentLanguage, Prompt
 from .language_agent import LanguageAgent
+from .tool_decorator import action_from_function, register_tool
 
 
 def build_readme_agent_goals() -> list[Goal]:
@@ -39,8 +40,9 @@ def build_readme_agent_actions(root: str | Path = ".") -> ActionRegistry:
 
     root_path = Path(root).resolve()
 
+    @register_tool(tags=["readme_agent", "file_operations"])
     def list_project_files() -> list[str]:
-        """List top-level Python files in the project directory."""
+        """Lists all Python files in the project."""
 
         return sorted(
             path.name
@@ -48,8 +50,9 @@ def build_readme_agent_actions(root: str | Path = ".") -> ActionRegistry:
             if path.is_file() and path.suffix == ".py"
         )
 
+    @register_tool(tags=["readme_agent", "file_operations"])
     def read_project_file(name: str) -> str:
-        """Read a project file by name."""
+        """Reads a Python file from the project."""
 
         try:
             path = _safe_child_path(root_path, name)
@@ -61,52 +64,17 @@ def build_readme_agent_actions(root: str | Path = ".") -> ActionRegistry:
         except Exception as exc:
             return f"Error: {exc}"
 
+    @register_tool(terminal=True, tags=["readme_agent"])
     def terminate(message: str) -> str:
-        """Terminate the agent loop and return the README content."""
+        """Terminates the session and returns the README content."""
 
         return f"{message}\nTerminating..."
 
     return ActionRegistry(
         [
-            Action(
-                name="list_project_files",
-                function=list_project_files,
-                description="Lists all Python files in the project.",
-                parameters={"type": "object", "properties": {}, "required": []},
-                terminal=False,
-            ),
-            Action(
-                name="read_project_file",
-                function=read_project_file,
-                description="Reads a Python file from the project.",
-                parameters={
-                    "type": "object",
-                    "properties": {
-                        "name": {
-                            "type": "string",
-                            "description": "Name of the Python file to read",
-                        }
-                    },
-                    "required": ["name"],
-                },
-                terminal=False,
-            ),
-            Action(
-                name="terminate",
-                function=terminate,
-                description="Terminates the session and returns the README content.",
-                parameters={
-                    "type": "object",
-                    "properties": {
-                        "message": {
-                            "type": "string",
-                            "description": "Generated README content",
-                        }
-                    },
-                    "required": ["message"],
-                },
-                terminal=True,
-            ),
+            action_from_function(list_project_files),
+            action_from_function(read_project_file),
+            action_from_function(terminate),
         ]
     )
 
