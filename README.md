@@ -14,9 +14,11 @@ The key design boundary is between Actions and Environment. Actions describe and
 ## Project Layout
 
 - `game_framework/actions.py`: executable actions, action registry, and action results.
-- `game_framework/core.py`: prioritized goals, instructions, policy protocol, and agent loop.
+- `game_framework/core.py`: prioritized goals, instructions, policy protocol, and policy-based agent loop.
 - `game_framework/memory.py`: simple memory interface and conversational memory.
 - `game_framework/environment.py`: generic environment executor and local project environment.
+- `game_framework/language.py`: prompt payloads, agent language protocol, and JSON response parsing.
+- `game_framework/language_agent.py`: reusable language-driven GAME loop.
 - `game_framework/proactive_coder.py`: the motivating Proactive Coder example.
 - `tests/`: focused unit tests for the framework and example agent.
 
@@ -88,6 +90,60 @@ memory = Memory()
 memory.add_memory({"role": "environment", "content": result})
 ```
 
+## Reusable Agent Loop
+
+`LanguageAgent` puts the GAME components together into one reusable loop:
+
+1. Store the user's current task in memory.
+2. Construct a prompt from goals, actions, memory, and environment.
+3. Call a model adapter through `generate_response`.
+4. Parse the model response into an action invocation.
+5. Execute the action in the environment.
+6. Store the agent decision and action result back in memory.
+7. Stop when a terminal action is selected or the iteration limit is reached.
+
+```python
+import json
+
+from game_framework import (
+    Action,
+    ActionRegistry,
+    Environment,
+    Goal,
+    JsonAgentLanguage,
+    LanguageAgent,
+)
+
+registry = ActionRegistry(
+    [
+        Action(
+            name="finish",
+            function=lambda answer: answer,
+            description="Return the final answer",
+            parameters={
+                "type": "object",
+                "properties": {"answer": {"type": "string"}},
+                "required": ["answer"],
+            },
+            terminal=True,
+        )
+    ]
+)
+
+def generate_response(prompt):
+    return json.dumps({"tool": "finish", "args": {"answer": "Task complete"}})
+
+agent = LanguageAgent(
+    goals=[Goal(1, "complete_task", "Complete the user's task")],
+    agent_language=JsonAgentLanguage(),
+    action_registry=registry,
+    generate_response=generate_response,
+    environment=Environment(),
+)
+
+memory = agent.run("Finish this example")
+```
+
 ## Usage
 
 Run the tests:
@@ -118,6 +174,8 @@ To build another GAME agent:
 2. Register executable `Action` values in an `ActionRegistry`.
 3. Choose or implement a memory class.
 4. Implement an `Environment` that executes those actions and formats results.
-5. Add a `Policy` that chooses the next action from goals, memory, and prior results.
+5. Choose an `AgentLanguage` that formats prompts and parses responses.
+6. Provide a `generate_response` adapter for your LLM provider.
+7. Run the reusable loop with `LanguageAgent`.
 
 This keeps decision-making separate from execution details and makes the agent easier to test, adapt, and run in different environments.

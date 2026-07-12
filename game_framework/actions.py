@@ -8,7 +8,7 @@ reuse the same object shape with runtime arguments in ``parameters``.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 
 class Action:
@@ -58,8 +58,10 @@ class Action:
 class ActionRegistry:
     """Lookup table for executable actions by name."""
 
-    def __init__(self) -> None:
+    def __init__(self, actions: Iterable[Action] | None = None) -> None:
         self.actions: dict[str, Action] = {}
+        for action in actions or ():
+            self.register(action)
 
     def register(self, action: Action) -> None:
         self.actions[action.name] = action
