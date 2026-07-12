@@ -22,7 +22,14 @@ The key design boundary is between Actions and Environment. Actions describe and
 - `game_framework/file_explorer.py`: file explorer agent built with the reusable GAME loop.
 - `game_framework/readme_agent.py`: README-writing agent assembled from GAME components.
 - `game_framework/proactive_coder.py`: the motivating Proactive Coder example.
+- `docs/beginners-guide.md`: beginner-friendly GAME framework guide.
+- `docs/usage-cookbook.md`: extensive usage patterns and examples.
 - `tests/`: focused unit tests for the framework and example agent.
+
+## Documentation
+
+- [Beginner Guide](docs/beginners-guide.md): start here if you are new to GAME or AI agent architecture.
+- [Usage Cookbook](docs/usage-cookbook.md): practical ways to use the framework with focused examples.
 
 ## Proactive Coder Example
 
