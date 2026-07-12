@@ -7,6 +7,8 @@ from game_framework import (
     Action,
     ActionError,
     ActionRegistry,
+    AgentFunctionCallingActionLanguage,
+    AgentJsonActionLanguage,
     Environment,
     Goal,
     JsonAgentLanguage,
@@ -95,7 +97,7 @@ class LanguageAgentTests(unittest.TestCase):
 
         self.assertIn("1. first: First", rendered)
         self.assertIn('"name": "finish"', rendered)
-        self.assertIn('"type": "Environment"', rendered)
+        self.assertIn("Environment: Environment", rendered)
         self.assertIn("Do the task", rendered)
 
     def test_invalid_response_is_rejected(self) -> None:
@@ -115,6 +117,84 @@ class LanguageAgentTests(unittest.TestCase):
 
         with self.assertRaises(ActionError):
             agent.run("Use a missing tool", max_iterations=1)
+
+    def test_json_action_language_parses_markdown_action_block(self) -> None:
+        language = AgentJsonActionLanguage()
+        response = """Let me inspect the file.
+
+```action
+{
+  "tool": "read_file",
+  "args": {"file_path": "file.txt"}
+}
+```"""
+
+        invocation = language.parse_response(response)
+
+        self.assertEqual(
+            {"tool": "read_file", "args": {"file_path": "file.txt"}},
+            invocation,
+        )
+
+    def test_json_action_language_prompt_lists_available_tools(self) -> None:
+        language = AgentJsonActionLanguage()
+        action = Action(
+            name="read_file",
+            function=lambda file_path: file_path,
+            description="Read a file",
+            parameters={
+                "type": "object",
+                "properties": {"file_path": {"type": "string"}},
+                "required": ["file_path"],
+            },
+        )
+
+        prompt = language.construct_prompt(
+            actions=[action],
+            environment=Environment(),
+            goals=[Goal(1, "read", "Read files")],
+            memory=Memory(),
+        )
+        rendered = prompt.render()
+
+        self.assertIn("Available Tools", rendered)
+        self.assertIn("```action", rendered)
+        self.assertIn('"name": "read_file"', rendered)
+
+    def test_function_calling_language_builds_tool_descriptions(self) -> None:
+        language = AgentFunctionCallingActionLanguage()
+        action = Action(
+            name="terminate",
+            function=lambda message: message,
+            description="Terminate the task",
+            parameters={
+                "type": "object",
+                "properties": {"message": {"type": "string"}},
+                "required": ["message"],
+            },
+            terminal=True,
+        )
+
+        prompt = language.construct_prompt(
+            actions=[action],
+            environment=Environment(),
+            goals=[Goal(1, "finish", "Finish cleanly")],
+            memory=Memory(),
+        )
+
+        self.assertEqual("function", prompt.tools[0]["type"])
+        self.assertEqual("terminate", prompt.tools[0]["function"]["name"])
+        self.assertIn("Finish cleanly", prompt.render())
+
+    def test_function_calling_language_falls_back_to_terminate(self) -> None:
+        language = AgentFunctionCallingActionLanguage()
+
+        invocation = language.parse_response("I am done with the task.")
+
+        self.assertEqual(
+            {"tool": "terminate", "args": {"message": "I am done with the task."}},
+            invocation,
+        )
 
 
 if __name__ == "__main__":

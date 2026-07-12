@@ -145,6 +145,53 @@ agent = LanguageAgent(
 memory = agent.run("Finish this example")
 ```
 
+## Agent Languages
+
+`AgentLanguage` is the translator between structured GAME components and an LLM adapter. It owns two responsibilities:
+
+- Construct a `Prompt` from goals, actions, memory, and environment context.
+- Parse the model response into `{"tool": name, "args": {...}}`.
+
+The framework includes three language strategies:
+
+- `JsonAgentLanguage`: expects a direct JSON response with `tool` and `args`.
+- `AgentJsonActionLanguage`: lets the model write text and place the action in a markdown `action` block.
+- `AgentFunctionCallingActionLanguage`: exposes actions as function tools in `Prompt.tools` and also accepts JSON fallback responses using `tool` or `tool_name`.
+
+Markdown action-block example:
+
+````python
+from game_framework import AgentJsonActionLanguage
+
+language = AgentJsonActionLanguage()
+invocation = language.parse_response(
+    '''
+Let me inspect the file.
+
+```action
+{"tool": "read_file", "args": {"file_path": "file.txt"}}
+```
+'''
+)
+````
+
+Function-calling prompts include model-ready tool definitions:
+
+```python
+from game_framework import AgentFunctionCallingActionLanguage
+
+language = AgentFunctionCallingActionLanguage()
+prompt = language.construct_prompt(
+    actions=registry.get_actions(),
+    environment=environment,
+    goals=[goal],
+    memory=memory,
+)
+
+messages = prompt.messages
+tools = prompt.tools
+```
+
 ## File Explorer Agent
 
 The file explorer agent shows the earlier direct-function-call file agent rebuilt with GAME components:
