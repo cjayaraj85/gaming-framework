@@ -333,6 +333,12 @@ The included CLI asks you to enter the next JSON action manually:
 python3 -m game_framework.readme_agent .
 ```
 
+To try the decorator-backed README agent without an LLM key, run the bundled demo. It uses `examples/readme_agent_sample_project/`, which already contains Python files for the agent to inspect:
+
+```bash
+python3 examples/readme_agent_decorator_demo.py
+```
+
 ## Usage
 
 Run the tests:
@@ -357,6 +363,12 @@ Run the README agent in manual action-entry mode:
 
 ```bash
 python3 -m game_framework.readme_agent .
+```
+
+Run the deterministic README agent decorator demo:
+
+```bash
+python3 examples/readme_agent_decorator_demo.py
 ```
 
 Run it interactively against another repository:
