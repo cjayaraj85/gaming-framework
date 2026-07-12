@@ -12,7 +12,7 @@ from .core import Goal
 from .environment import Environment
 from .language import AgentFunctionCallingActionLanguage, AgentLanguage, Prompt
 from .language_agent import LanguageAgent
-from .tool_decorator import action_from_function, register_tool
+from .tool_decorator import register_tool
 
 
 def build_readme_agent_goals() -> list[Goal]:
@@ -22,14 +22,17 @@ def build_readme_agent_goals() -> list[Goal]:
         Goal(
             priority=1,
             name="Gather Information",
-            description="Read each Python file in the project",
+            description=(
+                "Read each file in the project in order to build a deep "
+                "understanding of the project and write a README"
+            ),
         ),
         Goal(
             priority=1,
             name="Terminate",
             description=(
-                "Call terminate when all relevant files have been read and "
-                "provide the README content in the terminate message"
+                "Call terminate when done and provide a complete README for "
+                "the project in the message parameter"
             ),
         ),
     ]
@@ -40,9 +43,16 @@ def build_readme_agent_actions(root: str | Path = ".") -> ActionRegistry:
 
     root_path = Path(root).resolve()
 
-    @register_tool(tags=["readme_agent", "file_operations"])
+    @register_tool(tags=["readme_agent", "file_operations", "list"])
     def list_project_files() -> list[str]:
-        """Lists all Python files in the project."""
+        """Lists all Python files in the current project directory.
+
+        Scans the project root and returns a sorted list of top-level files
+        that end with '.py'.
+
+        Returns:
+            A sorted list of Python filenames.
+        """
 
         return sorted(
             path.name
@@ -50,9 +60,20 @@ def build_readme_agent_actions(root: str | Path = ".") -> ActionRegistry:
             if path.is_file() and path.suffix == ".py"
         )
 
-    @register_tool(tags=["readme_agent", "file_operations"])
+    @register_tool(tags=["readme_agent", "file_operations", "read"])
     def read_project_file(name: str) -> str:
-        """Reads a Python file from the project."""
+        """Reads and returns the content of a specified project file.
+
+        Opens the file in read mode and returns its entire contents as a
+        string. If the file does not exist or cannot be read, returns an error
+        message.
+
+        Args:
+            name: The name of the file to read.
+
+        Returns:
+            The contents of the file as a string, or an error message.
+        """
 
         try:
             path = _safe_child_path(root_path, name)
@@ -64,19 +85,20 @@ def build_readme_agent_actions(root: str | Path = ".") -> ActionRegistry:
         except Exception as exc:
             return f"Error: {exc}"
 
-    @register_tool(terminal=True, tags=["readme_agent"])
+    @register_tool(terminal=True, tags=["readme_agent", "system"])
     def terminate(message: str) -> str:
-        """Terminates the session and returns the README content."""
+        """Terminates the agent's execution with a final message.
+
+        Args:
+            message: The final README content to return before terminating.
+
+        Returns:
+            The message with a termination note appended.
+        """
 
         return f"{message}\nTerminating..."
 
-    return ActionRegistry(
-        [
-            action_from_function(list_project_files),
-            action_from_function(read_project_file),
-            action_from_function(terminate),
-        ]
-    )
+    return ActionRegistry(tags=["file_operations", "system"])
 
 
 def build_readme_agent(

@@ -289,14 +289,16 @@ The README agent puts the framework components together for a practical document
 
 Goals:
 
-- `Gather Information`: read each Python file in the project.
-- `Terminate`: stop after reading the relevant files and return README content in the terminal message.
+- `Gather Information`: read each project file to build enough understanding to write a README.
+- `Terminate`: stop when done and provide a complete README in the terminal message.
 
 Actions:
 
 - `list_project_files`: lists top-level Python files.
 - `read_project_file`: reads one Python file by name.
 - `terminate`: terminal action that returns generated README content.
+
+These tools are defined with `@register_tool`, using tags such as `file_operations`, `read`, `list`, and `system`. The agent loads them with a tag-filtered `ActionRegistry`, so the function signatures and docstrings stay in sync with the tool metadata.
 
 ```python
 import json

@@ -12,6 +12,7 @@ from game_framework.readme_agent import (
     build_readme_agent_goals,
     extract_readme_from_memory_items,
 )
+from game_framework.tool_decorator import tools_by_tag
 
 
 class ReadmeAgentTests(unittest.TestCase):
@@ -44,11 +45,34 @@ class ReadmeAgentTests(unittest.TestCase):
                 {"message": "# Project\n\nGenerated README."},
             )
 
+            self.assertEqual(
+                ["list_project_files", "read_project_file", "terminate"],
+                [action.name for action in registry.get_actions()],
+            )
             self.assertEqual(["app.py"], list_result["result"])
             self.assertIn("def run()", read_result["result"])
             self.assertEqual("Error: missing.py not found.", missing_result["result"])
             self.assertTrue(terminate_action.terminal)
             self.assertEqual("# Project\n\nGenerated README.\nTerminating...", terminate_result["result"])
+
+    def test_readme_agent_actions_are_loaded_from_decorator_tags(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            registry = build_readme_agent_actions(tmp)
+            read_action = registry.get_action("read_project_file")
+            list_action = registry.get_action("list_project_files")
+            terminate_action = registry.get_action("terminate")
+
+            self.assertIsNotNone(read_action)
+            self.assertIsNotNone(list_action)
+            self.assertIsNotNone(terminate_action)
+            self.assertIn("file_operations", tools_by_tag)
+            self.assertIn("system", tools_by_tag)
+            self.assertIn("read_project_file", tools_by_tag["read"])
+            self.assertIn("list_project_files", tools_by_tag["list"])
+            self.assertIn("terminate", tools_by_tag["system"])
+            self.assertIn("Reads and returns the content", read_action.description)
+            self.assertEqual(["name"], read_action.parameters["required"])
+            self.assertEqual("string", read_action.parameters["properties"]["name"]["type"])
 
     def test_readme_agent_runs_until_readme_termination(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
