@@ -5,10 +5,29 @@ import unittest
 from pathlib import Path
 
 from game_framework.actions import Action
-from game_framework.environment import LocalProjectEnvironment
+from game_framework.environment import Environment, LocalProjectEnvironment
 
 
 class LocalProjectEnvironmentTests(unittest.TestCase):
+    def test_environment_executes_action_with_metadata(self) -> None:
+        environment = Environment()
+        action = Action(
+            name="greet",
+            function=lambda name: f"hello {name}",
+            description="Greet someone",
+            parameters={
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+        )
+
+        result = environment.execute_action(action, {"name": "GAME"})
+
+        self.assertTrue(result["tool_executed"])
+        self.assertEqual("hello GAME", result["result"])
+        self.assertIn("timestamp", result)
+
     def test_lists_and_reads_files_under_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -23,6 +42,7 @@ class LocalProjectEnvironmentTests(unittest.TestCase):
 
             self.assertEqual(["pkg/__init__.py"], files)
             self.assertEqual("VALUE = 1\n", content)
+            self.assertIsNotNone(environment.registry.get_action("read_project_file"))
 
     def test_rejects_paths_that_escape_root(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

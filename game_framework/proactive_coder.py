@@ -164,11 +164,11 @@ def build_proactive_coder(
     """Create the Proactive Coder example agent."""
 
     goals = (
-        Goal("Identify potential enhancements"),
-        Goal("Make sure enhancements are helpful and relevant"),
-        Goal("Keep enhancements small and self-contained"),
-        Goal("Avoid breaking existing interfaces"),
-        Goal("Only implement features that the user agrees to"),
+        Goal(1, "identify_enhancements", "Identify potential enhancements"),
+        Goal(2, "relevance", "Make sure enhancements are helpful and relevant"),
+        Goal(3, "small_changes", "Keep enhancements small and self-contained"),
+        Goal(4, "interface_safety", "Avoid breaking existing interfaces"),
+        Goal(5, "user_approval", "Only implement features that the user agrees to"),
     )
     instructions = Instructions(
         steps=(
@@ -183,10 +183,41 @@ def build_proactive_coder(
         constraints=("Prefer minimal edits", "Preserve existing public interfaces"),
     )
     actions = (
-        Action("list_project_files", "List project files"),
-        Action("read_project_file", "Read a project file"),
-        Action("ask_user_to_select_feature", "Ask user to select a feature"),
-        Action("edit_project_file", "Edit a project file"),
+        Action(
+            "list_project_files",
+            "List project files",
+            {"type": "object", "properties": {}, "required": []},
+        ),
+        Action(
+            "read_project_file",
+            "Read a project file",
+            {
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+            },
+        ),
+        Action(
+            "ask_user_to_select_feature",
+            "Ask user to select a feature",
+            {
+                "type": "object",
+                "properties": {"choices": {"type": "array", "items": {"type": "string"}}},
+                "required": ["choices"],
+            },
+        ),
+        Action(
+            "edit_project_file",
+            "Edit a project file",
+            {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "content": {"type": "string"},
+                },
+                "required": ["path", "content"],
+            },
+        ),
     )
     return Agent(
         name="Proactive Coder",

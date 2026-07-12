@@ -1,22 +1,74 @@
 """Action interfaces for GAME agents.
 
-Actions describe what an agent can do. They deliberately do not contain the
-side-effecting implementation; environments execute actions in concrete ways.
+Actions describe what an agent can do. A registered action includes the
+callable implementation and a JSON schema for arguments; an action request can
+reuse the same object shape with runtime arguments in ``parameters``.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any, Mapping
+from dataclasses import dataclass
+from typing import Any, Callable, Mapping
 
 
-@dataclass(frozen=True)
 class Action:
-    """An abstract capability the agent can request from its environment."""
+    """A capability available to an agent.
 
-    name: str
-    description: str
-    parameters: Mapping[str, Any] = field(default_factory=dict)
+    The constructor supports two common forms:
+
+    - ``Action(name, function, description, parameters_schema)``
+    - ``Action(name, description, runtime_arguments)``
+
+    The first form is used for registered executable actions. The second form
+    keeps the policy-facing request syntax compact.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        function: Callable[..., Any] | str | None = None,
+        description: str | Mapping[str, Any] | None = None,
+        parameters: Mapping[str, Any] | None = None,
+        terminal: bool = False,
+    ) -> None:
+        self.name = name
+        self.terminal = terminal
+
+        if callable(function) or function is None:
+            self.function = function
+            self.description = str(description or "")
+            self.parameters = dict(parameters or {})
+            return
+
+        self.function = None
+        self.description = function
+        if isinstance(description, Mapping) and parameters is None:
+            self.parameters = dict(description)
+        else:
+            self.parameters = dict(parameters or {})
+
+    def execute(self, **args: Any) -> Any:
+        """Execute the action's registered function."""
+
+        if self.function is None:
+            raise ActionError(f"Action '{self.name}' does not have an executable function")
+        return self.function(**args)
+
+
+class ActionRegistry:
+    """Lookup table for executable actions by name."""
+
+    def __init__(self) -> None:
+        self.actions: dict[str, Action] = {}
+
+    def register(self, action: Action) -> None:
+        self.actions[action.name] = action
+
+    def get_action(self, name: str) -> Action | None:
+        return self.actions.get(name)
+
+    def get_actions(self) -> list[Action]:
+        return list(self.actions.values())
 
 
 @dataclass(frozen=True)

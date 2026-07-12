@@ -2,7 +2,15 @@ from __future__ import annotations
 
 import unittest
 
-from game_framework import Action, ActionResult, Agent, ConversationMemory, Goal, Instructions
+from game_framework import (
+    Action,
+    ActionRegistry,
+    ActionResult,
+    Agent,
+    ConversationMemory,
+    Goal,
+    Instructions,
+)
 
 
 class RecordingEnvironment:
@@ -25,7 +33,7 @@ class AgentLoopTests(unittest.TestCase):
     def test_agent_runs_policy_actions_and_records_memory(self) -> None:
         agent = Agent(
             name="Test Agent",
-            goals=(Goal("Exercise the loop"),),
+            goals=(Goal(1, "loop", "Exercise the loop"),),
             instructions=Instructions(steps=("Run two actions",)),
             actions=(Action("step_1", "First"), Action("step_2", "Second")),
             memory=ConversationMemory(),
@@ -42,7 +50,7 @@ class AgentLoopTests(unittest.TestCase):
     def test_agent_rejects_invalid_max_steps(self) -> None:
         agent = Agent(
             name="Test Agent",
-            goals=(Goal("Exercise validation"),),
+            goals=(Goal(1, "validation", "Exercise validation"),),
             instructions=Instructions(steps=("Stop",)),
             actions=(),
             memory=ConversationMemory(),
@@ -52,6 +60,46 @@ class AgentLoopTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             agent.run(max_steps=0)
+
+    def test_goals_are_sorted_by_priority(self) -> None:
+        agent = Agent(
+            name="Test Agent",
+            goals=(
+                Goal(20, "later", "Run later"),
+                Goal(10, "first", "Run first"),
+            ),
+            instructions=Instructions(steps=("Sort goals",)),
+            actions=(),
+            memory=ConversationMemory(),
+            environment=RecordingEnvironment(),
+            policy=TwoStepPolicy(),
+        )
+
+        self.assertEqual(["first", "later"], [goal.name for goal in agent.sorted_goals()])
+
+    def test_action_registry_executes_registered_actions(self) -> None:
+        registry = ActionRegistry()
+        registry.register(
+            Action(
+                name="add",
+                function=lambda left, right: left + right,
+                description="Add two numbers",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "left": {"type": "number"},
+                        "right": {"type": "number"},
+                    },
+                    "required": ["left", "right"],
+                },
+            )
+        )
+
+        action = registry.get_action("add")
+
+        self.assertIsNotNone(action)
+        self.assertEqual(5, action.execute(left=2, right=3))
+        self.assertEqual([action], registry.get_actions())
 
 
 if __name__ == "__main__":

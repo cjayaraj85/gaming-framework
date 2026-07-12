@@ -4,19 +4,19 @@ This repository contains a small Python implementation of the GAME framework for
 
 GAME breaks an agent into four explicit parts:
 
-- **Goals / Instructions**: what the agent should accomplish and how it should pursue the work.
-- **Actions**: abstract capabilities available to the agent.
+- **Goals / Instructions**: prioritized objectives plus guidance for how to pursue them.
+- **Actions**: executable capabilities registered with JSON schemas for their parameters.
 - **Memory**: retained observations and interaction history across the agent loop.
-- **Environment**: concrete implementations that execute actions and return feedback.
+- **Environment**: the executor that runs actions, catches errors, and formats results.
 
-The key design boundary is between Actions and Environment. Actions describe what the agent can request, such as `read_project_file`; the Environment decides how that request is executed, such as reading from a local filesystem or a future GitHub Actions runner.
+The key design boundary is between Actions and Environment. Actions describe and wrap callable capabilities, such as `read_project_file`; the Environment decides when and how to execute them, and a registry lets the loop look actions up by name instead of hardcoding a branch for each tool.
 
 ## Project Layout
 
-- `game_framework/actions.py`: action and result data structures.
-- `game_framework/core.py`: goals, instructions, policy protocol, and agent loop.
-- `game_framework/memory.py`: simple conversational memory.
-- `game_framework/environment.py`: environment protocol and local project environment.
+- `game_framework/actions.py`: executable actions, action registry, and action results.
+- `game_framework/core.py`: prioritized goals, instructions, policy protocol, and agent loop.
+- `game_framework/memory.py`: simple memory interface and conversational memory.
+- `game_framework/environment.py`: generic environment executor and local project environment.
 - `game_framework/proactive_coder.py`: the motivating Proactive Coder example.
 - `tests/`: focused unit tests for the framework and example agent.
 
@@ -26,17 +26,19 @@ The Proactive Coder agent demonstrates the GAME design:
 
 Goals:
 
-- Identify useful, relevant enhancements.
-- Keep changes small and self-contained.
-- Preserve existing interfaces.
-- Only implement a feature after user selection.
+- `identify_enhancements`: identify useful, relevant enhancements.
+- `small_changes`: keep changes small and self-contained.
+- `interface_safety`: preserve existing interfaces.
+- `user_approval`: only implement a feature after user selection.
 
 Actions:
 
-- List project files.
-- Read project files.
-- Ask the user to select a feature.
-- Edit project files.
+- `list_project_files`
+- `read_project_file`
+- `ask_user_to_select_feature`
+- `edit_project_file`
+
+Each action is registered with a callable implementation and a JSON-schema-shaped parameter description.
 
 Memory:
 
@@ -46,7 +48,45 @@ Memory:
 Environment:
 
 - Uses a local filesystem environment today.
+- Executes registered actions through `ActionRegistry`.
 - Can be swapped for another implementation without changing the agent policy.
+
+## Minimal Framework Example
+
+```python
+from game_framework import Action, ActionRegistry, Environment, Goal, Memory
+
+goal = Goal(
+    priority=1,
+    name="file_management",
+    description="List, read, and search files when needed.",
+)
+
+def read_file(file_name: str) -> str:
+    with open(file_name, "r", encoding="utf-8") as file:
+        return file.read()
+
+registry = ActionRegistry()
+registry.register(
+    Action(
+        name="read_file",
+        function=read_file,
+        description="Read the contents of a specific file",
+        parameters={
+            "type": "object",
+            "properties": {"file_name": {"type": "string"}},
+            "required": ["file_name"],
+        },
+    )
+)
+
+environment = Environment()
+action = registry.get_action("read_file")
+result = environment.execute_action(action, {"file_name": "README.md"})
+
+memory = Memory()
+memory.add_memory({"role": "environment", "content": result})
+```
 
 ## Usage
 
@@ -75,9 +115,9 @@ The interactive run scans up to five related files, proposes three small feature
 To build another GAME agent:
 
 1. Define goals and instructions in `Goal` and `Instructions`.
-2. Define the available abstract `Action` values.
+2. Register executable `Action` values in an `ActionRegistry`.
 3. Choose or implement a memory class.
-4. Implement an `Environment` that executes those actions.
+4. Implement an `Environment` that executes those actions and formats results.
 5. Add a `Policy` that chooses the next action from goals, memory, and prior results.
 
 This keeps decision-making separate from execution details and makes the agent easier to test, adapt, and run in different environments.

@@ -12,9 +12,14 @@ from .memory import ConversationMemory
 
 @dataclass(frozen=True)
 class Goal:
-    """A desired outcome for an agent."""
+    """A prioritized desired outcome for an agent."""
 
+    priority: int
+    name: str
     description: str
+
+    def format(self) -> str:
+        return f"{self.priority}. {self.name}: {self.description}"
 
 
 @dataclass(frozen=True)
@@ -78,3 +83,8 @@ class Agent:
                 break
 
         return self.steps
+
+    def sorted_goals(self) -> tuple[Goal, ...]:
+        """Return goals ordered by priority for prompt construction."""
+
+        return tuple(sorted(self.goals, key=lambda goal: goal.priority))
