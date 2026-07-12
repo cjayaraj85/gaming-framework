@@ -112,6 +112,37 @@ action = registry.get_action("read_file")
 
 The generated schema marks `file_path` as required and `encoding` as optional because `encoding` has a default value. Tags let agents assemble related tool sets without hand-maintaining a separate registry.
 
+## Tool Organization
+
+Tool organization has three layers:
+
+- `@register_tool`: tags and documents individual functions.
+- `tools` / `tools_by_tag`: central storage for all decorated tools and tag indexes.
+- `ActionRegistry`: curated executable tool sets for specific agents.
+
+```python
+from game_framework import ActionRegistry, register_tool
+
+@register_tool(tags=["file_operations", "read"])
+def read_file(file_path: str) -> str:
+    """Reads and returns the content of a file."""
+
+    with open(file_path, "r") as file:
+        return file.read()
+
+@register_tool(tags=["file_operations", "write"])
+def write_file(file_path: str, content: str) -> None:
+    """Writes content to a file."""
+
+    with open(file_path, "w") as file:
+        file.write(content)
+
+file_agent_registry = ActionRegistry(tags=["file_operations"])
+read_only_registry = ActionRegistry(tags=["read"])
+```
+
+This keeps each agent’s action surface focused. A read-only agent can receive only `read` tools, while a file-processing agent can receive the broader `file_operations` set.
+
 ## Reusable Agent Loop
 
 `LanguageAgent` puts the GAME components together into one reusable loop:

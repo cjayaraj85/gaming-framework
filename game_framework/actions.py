@@ -8,7 +8,7 @@ reuse the same object shape with runtime arguments in ``parameters``.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 
 class Action:
@@ -58,10 +58,16 @@ class Action:
 class ActionRegistry:
     """Lookup table for executable actions by name."""
 
-    def __init__(self, actions: Iterable[Action] | None = None) -> None:
+    def __init__(
+        self,
+        actions: Iterable[Action] | None = None,
+        tags: Sequence[str] | None = None,
+    ) -> None:
         self.actions: dict[str, Action] = {}
         for action in actions or ():
             self.register(action)
+        if tags is not None:
+            self._register_tagged_tools(tags)
 
     def register(self, action: Action) -> None:
         self.actions[action.name] = action
@@ -71,6 +77,15 @@ class ActionRegistry:
 
     def get_actions(self) -> list[Action]:
         return list(self.actions.values())
+
+    def _register_tagged_tools(self, tags: Sequence[str]) -> None:
+        from .tool_decorator import action_from_metadata, tools, tools_by_tag
+
+        for tag in tags:
+            for tool_name in tools_by_tag.get(tag, []):
+                metadata = tools.get(tool_name)
+                if metadata is not None:
+                    self.register(action_from_metadata(metadata))
 
 
 @dataclass(frozen=True)

@@ -117,14 +117,8 @@ def build_action_registry(tags: list[str] | None = None) -> ActionRegistry:
 
     if tags is None:
         selected_names = list(tools)
-    else:
-        selected_names = []
-        for tag in tags:
-            for tool_name in tools_by_tag.get(tag, []):
-                if tool_name not in selected_names:
-                    selected_names.append(tool_name)
-
-    return ActionRegistry(action_from_metadata(tools[name]) for name in selected_names)
+        return ActionRegistry(action_from_metadata(tools[name]) for name in selected_names)
+    return ActionRegistry(tags=tags)
 
 
 def clear_registered_tools() -> None:

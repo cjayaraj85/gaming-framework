@@ -3,7 +3,7 @@ from __future__ import annotations
 import unittest
 from typing import Literal, Optional
 
-from game_framework import Environment
+from game_framework import Action, ActionRegistry, Environment
 from game_framework.tool_decorator import (
     action_from_function,
     build_action_registry,
@@ -84,6 +84,56 @@ class ToolDecoratorTests(unittest.TestCase):
         self.assertIsNotNone(action)
         self.assertIsNone(registry.get_action("echo"))
         self.assertEqual(5, Environment().execute_action(action, {"left": 2, "right": 3})["result"])
+
+    def test_action_registry_can_be_created_from_tags(self) -> None:
+        @register_tool(tags=["file_operations", "read"])
+        def read_file(file_path: str) -> str:
+            """Read a file."""
+
+            return file_path
+
+        @register_tool(tags=["file_operations", "write"])
+        def write_file(file_path: str, content: str) -> str:
+            """Write a file."""
+
+            return f"{file_path}:{content}"
+
+        @register_tool(tags=["database", "read"])
+        def query_database(query: str) -> list[dict]:
+            """Query a database."""
+
+            return [{"query": query}]
+
+        file_registry = ActionRegistry(tags=["file_operations"])
+        read_registry = ActionRegistry(tags=["read"])
+
+        self.assertEqual(["read_file", "write_file"], [action.name for action in file_registry.get_actions()])
+        self.assertEqual(["read_file", "query_database"], [action.name for action in read_registry.get_actions()])
+        self.assertIsNone(file_registry.get_action("query_database"))
+
+    def test_action_registry_combines_explicit_and_tagged_actions(self) -> None:
+        @register_tool(tags=["text"])
+        def echo(message: str) -> str:
+            """Echo text."""
+
+            return message
+
+        registry = ActionRegistry(
+            actions=[
+                Action(
+                    name="finish",
+                    function=lambda: "done",
+                    description="Finish",
+                    parameters={"type": "object", "properties": {}, "required": []},
+                    terminal=True,
+                )
+            ],
+            tags=["text", "missing"],
+        )
+
+        self.assertIsNotNone(registry.get_action("finish"))
+        self.assertIsNotNone(registry.get_action("echo"))
+        self.assertEqual(["finish", "echo"], [action.name for action in registry.get_actions()])
 
     def test_get_tool_metadata_skips_special_context_parameters(self) -> None:
         def lookup(query: str, action_context: object, action_agent: Optional[object] = None) -> str:
