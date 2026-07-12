@@ -16,6 +16,7 @@ dependencies = []
 dev = ["pytest>=8.0"]
 
 [project.scripts]
+game-file-explorer = "game_framework.file_explorer:main"
 game-proactive-coder = "game_framework.proactive_coder:main"
 
 [tool.setuptools.packages.find]

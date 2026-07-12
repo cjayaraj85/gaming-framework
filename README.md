@@ -19,6 +19,7 @@ The key design boundary is between Actions and Environment. Actions describe and
 - `game_framework/environment.py`: generic environment executor and local project environment.
 - `game_framework/language.py`: prompt payloads, agent language protocol, and JSON response parsing.
 - `game_framework/language_agent.py`: reusable language-driven GAME loop.
+- `game_framework/file_explorer.py`: file explorer agent built with the reusable GAME loop.
 - `game_framework/proactive_coder.py`: the motivating Proactive Coder example.
 - `tests/`: focused unit tests for the framework and example agent.
 
@@ -144,6 +145,45 @@ agent = LanguageAgent(
 memory = agent.run("Finish this example")
 ```
 
+## File Explorer Agent
+
+The file explorer agent shows the earlier direct-function-call file agent rebuilt with GAME components:
+
+Goals:
+
+- `Explore Files`: explore files in the current directory by listing and reading them.
+- `Terminate`: stop when the task is complete and return a helpful summary.
+
+Actions:
+
+- `list_files`: returns directory entries.
+- `read_file`: reads one file by name.
+- `terminate`: terminal action that ends the loop with a summary message.
+
+```python
+from game_framework.file_explorer import build_file_explorer_agent
+
+responses = iter(
+    [
+        '{"tool_name": "list_files", "args": {}}',
+        '{"tool_name": "terminate", "args": {"message": "Finished exploring files."}}',
+    ]
+)
+
+agent = build_file_explorer_agent(
+    generate_response=lambda prompt: next(responses),
+    root=".",
+)
+
+memory = agent.run("Explore this directory", max_iterations=10)
+```
+
+The included CLI keeps the example dependency-free by asking you to enter the next JSON action manually:
+
+```bash
+python3 -m game_framework.file_explorer .
+```
+
 ## Usage
 
 Run the tests:
@@ -156,6 +196,12 @@ Run the Proactive Coder in dry-run mode:
 
 ```bash
 python3 -m game_framework.proactive_coder --dry-run --seed 7 .
+```
+
+Run the file explorer in manual action-entry mode:
+
+```bash
+python3 -m game_framework.file_explorer .
 ```
 
 Run it interactively against another repository:

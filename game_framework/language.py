@@ -82,15 +82,12 @@ class JsonAgentLanguage:
         )
 
     def parse_response(self, response: str) -> dict[str, Any]:
-        try:
-            invocation = json.loads(response)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"Agent response is not valid JSON: {exc}") from exc
+        invocation = _parse_json_object(response)
 
         if not isinstance(invocation, dict):
             raise ValueError("Agent response must be a JSON object")
 
-        tool = invocation.get("tool")
+        tool = invocation.get("tool") or invocation.get("tool_name")
         if not isinstance(tool, str) or not tool:
             raise ValueError("Agent response must include a non-empty 'tool' string")
 
@@ -99,3 +96,55 @@ class JsonAgentLanguage:
             raise ValueError("Agent response 'args' must be an object")
 
         return {"tool": tool, "args": args}
+
+
+class AgentFunctionCallingActionLanguage(JsonAgentLanguage):
+    """Function-calling-style language for JSON action invocations.
+
+    This accepts either ``tool`` or ``tool_name`` and normalizes responses to
+    the framework's internal ``{"tool": name, "args": {...}}`` shape.
+    """
+
+    def construct_prompt(
+        self,
+        actions: list[Action],
+        environment: Any,
+        goals: list[Goal],
+        memory: Memory,
+    ) -> Prompt:
+        prompt = super().construct_prompt(actions, environment, goals, memory)
+        system_message = {
+            "role": "system",
+            "content": (
+                "Choose exactly one action. Respond as JSON using "
+                "{\"tool_name\": string, \"args\": object}. Use terminal actions "
+                "when the task is complete."
+            ),
+        }
+        return Prompt(messages=[system_message, *prompt.messages[1:]])
+
+
+def _parse_json_object(response: str) -> Any:
+    """Parse a JSON object, allowing short explanatory text before it."""
+
+    decoder = json.JSONDecoder()
+    stripped = response.strip()
+
+    try:
+        return json.loads(stripped)
+    except json.JSONDecodeError:
+        pass
+
+    for index, character in enumerate(stripped):
+        if character != "{":
+            continue
+        try:
+            value, _ = decoder.raw_decode(stripped[index:])
+            return value
+        except json.JSONDecodeError as exc:
+            last_error = exc
+
+    message = "Agent response is not valid JSON"
+    if "last_error" in locals():
+        message = f"{message}: {last_error}"
+    raise ValueError(message)

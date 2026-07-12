@@ -3,7 +3,7 @@
 from .actions import Action, ActionError, ActionRegistry, ActionResult
 from .core import Agent, AgentStep, Goal, Instructions, Policy
 from .environment import Environment, LocalProjectEnvironment
-from .language import AgentLanguage, JsonAgentLanguage, Prompt
+from .language import AgentFunctionCallingActionLanguage, AgentLanguage, JsonAgentLanguage, Prompt
 from .language_agent import LanguageAgent
 from .memory import ConversationMemory, Memory, MemoryEntry
 
@@ -13,6 +13,7 @@ __all__ = [
     "ActionRegistry",
     "ActionResult",
     "Agent",
+    "AgentFunctionCallingActionLanguage",
     "AgentLanguage",
     "AgentStep",
     "ConversationMemory",
