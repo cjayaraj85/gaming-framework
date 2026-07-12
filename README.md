@@ -20,6 +20,7 @@ The key design boundary is between Actions and Environment. Actions describe and
 - `game_framework/language.py`: prompt payloads, agent language protocol, and JSON response parsing.
 - `game_framework/language_agent.py`: reusable language-driven GAME loop.
 - `game_framework/file_explorer.py`: file explorer agent built with the reusable GAME loop.
+- `game_framework/readme_agent.py`: README-writing agent assembled from GAME components.
 - `game_framework/proactive_coder.py`: the motivating Proactive Coder example.
 - `tests/`: focused unit tests for the framework and example agent.
 
@@ -231,6 +232,54 @@ The included CLI keeps the example dependency-free by asking you to enter the ne
 python3 -m game_framework.file_explorer .
 ```
 
+## README Agent
+
+The README agent puts the framework components together for a practical documentation task:
+
+Goals:
+
+- `Gather Information`: read each Python file in the project.
+- `Terminate`: stop after reading the relevant files and return README content in the terminal message.
+
+Actions:
+
+- `list_project_files`: lists top-level Python files.
+- `read_project_file`: reads one Python file by name.
+- `terminate`: terminal action that returns generated README content.
+
+```python
+import json
+
+from game_framework.readme_agent import build_readme_agent, extract_readme_from_memory_items
+
+responses = iter(
+    [
+        '{"tool_name": "list_project_files", "args": {}}',
+        '{"tool_name": "read_project_file", "args": {"name": "app.py"}}',
+        json.dumps(
+            {
+                "tool_name": "terminate",
+                "args": {"message": "# Project\n\nThis project contains app.py."},
+            }
+        ),
+    ]
+)
+
+agent = build_readme_agent(
+    generate_response=lambda prompt: next(responses),
+    root=".",
+)
+
+memory = agent.run("Write a README for this project.")
+readme = extract_readme_from_memory_items(memory.get_memories())
+```
+
+The included CLI asks you to enter the next JSON action manually:
+
+```bash
+python3 -m game_framework.readme_agent .
+```
+
 ## Usage
 
 Run the tests:
@@ -249,6 +298,12 @@ Run the file explorer in manual action-entry mode:
 
 ```bash
 python3 -m game_framework.file_explorer .
+```
+
+Run the README agent in manual action-entry mode:
+
+```bash
+python3 -m game_framework.readme_agent .
 ```
 
 Run it interactively against another repository:
